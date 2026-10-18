@@ -1,0 +1,11 @@
+# Dependencies: peer packages for development, nothing ships
+node_modules/
+
+# Scratch written by the integration suites: sessions, packed artifacts
+tmp/
+
+# Session state written when tests run pi against this directory
+.pi/
+
+# Output of npm pack
+*.tgz
