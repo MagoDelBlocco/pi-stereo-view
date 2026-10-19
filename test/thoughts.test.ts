@@ -2,10 +2,10 @@ import { MouseRegion, type Component, type TuiMouseEvent } from "@earendil-works
 import { describe, expect, test } from "vitest";
 import { NativeDocument } from "../src/document.ts";
 import { runsEnded, Thoughts } from "../src/thoughts.ts";
-import { assistant, documentWith, idleRail, idleThoughts, marker } from "./fixtures/fake-pi.ts";
+import { assistant, documentWith, idleHandback, idleRail, idleThoughts, marker } from "./fixtures/fake-pi.ts";
 
 const column = (message: Component, thoughts: Thoughts, pane: "chat" | "activity" = "activity"): NativeDocument =>
-  new NativeDocument(documentWith([message]), pane, thoughts, idleRail());
+  new NativeDocument(documentWith([message]), pane, thoughts, idleRail(), idleHandback());
 
 /** A left click as Pi's mouse dispatch delivers it. */
 const click: TuiMouseEvent = {
@@ -115,7 +115,7 @@ describe("a click on the folded line", () => {
   test("leaves other thoughts of the same message folded", () => {
     const first = assistant("FIRST ANSWER", "FIRST THINKING", true);
     const second = assistant("SECOND ANSWER", "SECOND THINKING", true);
-    const pane = new NativeDocument(documentWith([first, second]), "activity", idleThoughts(), idleRail());
+    const pane = new NativeDocument(documentWith([first, second]), "activity", idleThoughts(), idleRail(), idleHandback());
     (thought(pane) as MouseRegion).handleMouse(click);
     const shown = pane.render(40).join("\n");
     expect(shown).toContain("FIRST THINKING");
@@ -134,7 +134,7 @@ describe("a click on the folded line", () => {
 describe("a projection that meets something else", () => {
   test("leaves blocks that are not thinking regions alone", () => {
     const plain = marker("PLAIN MARKER");
-    const pane = new NativeDocument(documentWith([plain]), "activity", idleThoughts(), idleRail());
+    const pane = new NativeDocument(documentWith([plain]), "activity", idleThoughts(), idleRail(), idleHandback());
     expect(pane.render(40).join("\n")).toContain("PLAIN MARKER");
   });
 });

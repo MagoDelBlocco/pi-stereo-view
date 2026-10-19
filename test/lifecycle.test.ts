@@ -1,6 +1,7 @@
 import { Container, ScrollView, VStack, type TUI } from "@earendil-works/pi-tui";
 import { describe, expect, test } from "vitest";
 import { TranscriptLayout } from "../src/layout.ts";
+import { Handback } from "../src/handback.ts";
 import { UNSUPPORTED_LAYOUT } from "../src/structure.ts";
 
 /**
@@ -55,7 +56,11 @@ function piTree(): { root: VStack; messages: Container } {
 function layout(): TranscriptLayout & { warnings: string[] } {
   const warnings: string[] = [];
   const paint = (text: string): string => text;
-  return Object.assign(new TranscriptLayout(message => warnings.push(message), paint, paint, paint), { warnings });
+  const idle = new Handback(() => false, paint, undefined, () => {});
+  return Object.assign(
+    new TranscriptLayout(message => warnings.push(message), paint, paint, paint, undefined, idle),
+    { warnings },
+  );
 }
 
 describe("mounting and restoring", () => {

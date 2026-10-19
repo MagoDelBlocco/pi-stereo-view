@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { NativeDocument } from "../src/document.ts";
-import { assistant, documentWith, idleThoughts, idleRail, rebuild, toolExecution, userMessage } from "./fixtures/fake-pi.ts";
+import { assistant, documentWith, idleHandback, idleRail, idleThoughts, rebuild, toolExecution, userMessage } from "./fixtures/fake-pi.ts";
 
 const PASSES = 3;
 
 /** Renders one column repeatedly, as the terminal does across frames. */
 function passes(pane: "chat" | "activity", source: ReturnType<typeof documentWith>): string[] {
-  const column = new NativeDocument(source, pane, idleThoughts(), idleRail());
+  const column = new NativeDocument(source, pane, idleThoughts(), idleRail(), idleHandback());
   return Array.from({ length: PASSES }, () => column.render(40).join("\n"));
 }
 
@@ -33,7 +33,7 @@ describe("projection across repeated renders", () => {
 
   test("follows text Pi rebuilds into the same message", () => {
     const message = assistant("FIRST ANSWER");
-    const column = new NativeDocument(documentWith([message]), "chat", idleThoughts(), idleRail());
+    const column = new NativeDocument(documentWith([message]), "chat", idleThoughts(), idleRail(), idleHandback());
     expect(column.render(40).join("\n")).toContain("FIRST ANSWER");
     rebuild(message, "SECOND ANSWER");
     const frame = column.render(40).join("\n");
@@ -44,7 +44,7 @@ describe("projection across repeated renders", () => {
   test("a message whose prose moves out drops out of the column entirely", () => {
     const message = assistant("ANSWER MARKER", "THINKING MARKER");
     const source = documentWith([message, userMessage("USER MARKER")]);
-    const column = new NativeDocument(source, "chat", idleThoughts(), idleRail());
+    const column = new NativeDocument(source, "chat", idleThoughts(), idleRail(), idleHandback());
     expect(column.render(40).join("\n")).toContain("ANSWER MARKER");
     rebuild(message, "", "THINKING ONLY");
     const frame = column.render(40).join("\n");

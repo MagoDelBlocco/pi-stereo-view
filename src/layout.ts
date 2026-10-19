@@ -1,6 +1,8 @@
 import { VStack, type Component, type TUI } from "@earendil-works/pi-tui";
+import type { BandStyle, RowStyle } from "./band.js";
+import { Rail } from "./clock.js";
 import { MIN_CHAT, MIN_ROWS, HistoryColumns, createColumn, createDivider } from "./columns.js";
-import { Rail, type ClockBandStyle, type ClockStyle } from "./clock.js";
+import { Handback } from "./handback.js";
 import { Panes } from "./panes.js";
 import { Thoughts, type ThoughtStyle } from "./thoughts.js";
 import { NativeDocument } from "./document.js";
@@ -68,8 +70,9 @@ export class TranscriptLayout {
     private readonly notify: (message: string) => void,
     private readonly style: (text: string) => string,
     thought: ThoughtStyle,
-    private readonly clock: ClockStyle,
-    private readonly clockBand?: ClockBandStyle,
+    private readonly clock: RowStyle,
+    private readonly clockBand: BandStyle | undefined,
+    private readonly handback: Handback,
   ) {
     this.thoughts = new Thoughts(thought, () => this.tui?.requestRender());
   }
@@ -97,6 +100,11 @@ export class TranscriptLayout {
   /** Whether Pi is currently showing this split. */
   isMounted(): boolean {
     return this.mounted !== undefined && this.tui?.layoutRoot === this.mounted;
+  }
+
+  /** Draws again, for a change the tree itself does not show. */
+  refresh(): void {
+    this.tui?.requestRender();
   }
 
   /** The column keyboard paging should move. */
@@ -149,7 +157,7 @@ export class TranscriptLayout {
   private column(history: NativeHistory, pane: Pane) {
     const pressed = (): void => this.pressed(pane);
     const view = createColumn(
-      new NativeDocument(history.document, pane, this.thoughts, new Rail(this.clock, this.clockBand)),
+      new NativeDocument(history.document, pane, this.thoughts, new Rail(this.clock, this.clockBand), this.handback),
       history.transcript,
       pressed,
     );

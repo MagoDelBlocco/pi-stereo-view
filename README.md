@@ -41,6 +41,10 @@ pi -e /path/to/stereo-view/src/index.ts
   banded across the full width of its column with a tint of the clock's own colour,
   stepped off the theme's surface so it reads on a light theme and a dark one, and
   copied out plain. A blank row, carrying no band, sits above and below it.
+- **Where the agent ended its part is marked.** A row reading `Agent turn
+  completed` stands where the run settled and the screen came back to you, in both
+  columns, on a band of the same make as a clock's and with the same room around
+  it. A run you took back with Escape is not claimed as completed.
 - **Finished thinking folds.** A thought the model moved on from reads `Thought`;
   a click opens it and it stays open. A thought still arriving is never folded.
 

@@ -1,5 +1,6 @@
 import { Container, type Component } from "@earendil-works/pi-tui";
 import { Rail, type Stamp } from "./clock.js";
+import { Handback } from "./handback.js";
 import { runsEnded, type Part, type Thoughts } from "./thoughts.js";
 
 /** Which column a block belongs to. */
@@ -17,6 +18,24 @@ const CONVERSATION = new Set([
   "CompactionSummaryMessageComponent",
   "Image",
 ]);
+
+/**
+ * Blocks in the message list that belong to neither side: the room Pi leaves
+ * between blocks, and its own state notices such as `Tool output: expanded`.
+ *
+ * They open no part, so no handback row is placed above them: a mark over the
+ * room at the head of a column would close nothing.
+ */
+const NO_PART = new Set(["Spacer", "ThemedText"]);
+
+/**
+ * Blocks the user brings to the transcript: what they typed, the skill they
+ * invoked, and the shell command they ran beside the conversation with `!`.
+ *
+ * The agent's part ends where one of these begins, so these are the boundaries a
+ * handback row is placed above.
+ */
+const USER_SIDE = new Set(["UserMessageComponent", "SkillInvocationMessageComponent", "BashExecutionComponent"]);
 
 /** Assistant content parts follow the same rule: prose is talk, the rest is work. */
 const CONVERSATION_PARTS = new Set(["Markdown"]);
@@ -153,12 +172,14 @@ function messagesOf(source: Container): Component[] {
  */
 export class NativeDocument extends Container {
   private readonly views = new WeakMap<Assistant, Assistant>();
+  private mark: Component | undefined;
 
   constructor(
     private readonly source: Container,
     private readonly pane: Pane,
     private readonly thoughts: Thoughts,
     private readonly rail: Rail,
+    private readonly handback: Handback,
   ) {
     super();
   }
@@ -172,10 +193,31 @@ export class NativeDocument extends Container {
     const children = messagesOf(this.source);
     this.rail.begin();
     const result: Component[] = this.pane === "chat" ? chromeOf(this.source) : [];
+    // Whether this column has shown work the handback row could close. A column
+    // with nothing of its own at a boundary gets no row there, so a mark never
+    // floats above blank space.
+    let worked = false;
     children.forEach((component, index) => {
+      const named = nameOf(component);
+      const handoff = USER_SIDE.has(named);
+      if (handoff) {
+        this.pushHandback(result, worked);
+        worked = false;
+      }
+      const shown = result.length;
       this.route(result, component, () => stampOf(children, index));
+      if (!handoff && !NO_PART.has(named) && result.length > shown) worked = true;
     });
+    // Where the run settled, the end of the column is where the agent ended its part.
+    if (this.handback.returned) this.pushHandback(result, worked);
     return result;
+  }
+
+  /** The row marking where the agent ended its part, when this column has work to close. */
+  private pushHandback(result: Component[], worked: boolean): void {
+    if (!worked) return;
+    // Held once built, so the same component stands before the reader each frame.
+    result.push((this.mark ??= this.handback.row()));
   }
 
   private route(result: Component[], component: Component, moment: () => Stamp | undefined): void {

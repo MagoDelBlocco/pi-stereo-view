@@ -2,11 +2,11 @@ import { Container } from "@earendil-works/pi-tui";
 import { describe, expect, test } from "vitest";
 import { NativeDocument } from "../src/document.ts";
 import {
-  BashExecutionComponent, assistant, block, documentWith, idleThoughts, idleRail, marker, toolExecution, userMessage,
+  BashExecutionComponent, assistant, block, documentWith, idleHandback, idleRail, idleThoughts, marker, toolExecution, userMessage,
 } from "./fixtures/fake-pi.ts";
 
 function render(messages: Container[], pane: "chat" | "activity", width = 40): string {
-  return new NativeDocument(documentWith(messages), pane, idleThoughts(), idleRail()).render(width).join("\n");
+  return new NativeDocument(documentWith(messages), pane, idleThoughts(), idleRail(), idleHandback()).render(width).join("\n");
 }
 
 const user = userMessage("USER MARKER");
@@ -48,7 +48,7 @@ describe("pane routing", () => {
   test("Pi's own opening block stays with the conversation", () => {
     const source = documentWith([user]);
     (source.children[0] as Container).addChild(marker("HEADER MARKER"));
-    expect(new NativeDocument(source, "chat", idleThoughts(), idleRail()).render(40).join("\n")).toContain("HEADER MARKER");
-    expect(new NativeDocument(source, "activity", idleThoughts(), idleRail()).render(40).join("\n")).not.toContain("HEADER MARKER");
+    expect(new NativeDocument(source, "chat", idleThoughts(), idleRail(), idleHandback()).render(40).join("\n")).toContain("HEADER MARKER");
+    expect(new NativeDocument(source, "activity", idleThoughts(), idleRail(), idleHandback()).render(40).join("\n")).not.toContain("HEADER MARKER");
   });
 });

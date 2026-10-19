@@ -1,19 +1,20 @@
-import type { ExtensionAPI, ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
 import { Text, type TUI } from "@earendil-works/pi-tui";
+import { Handback } from "./handback.js";
 import { TranscriptLayout } from "./layout.js";
 import { bandTint } from "./tint.js";
 import { THOUGHT } from "./thoughts.js";
 
 /**
- * The band behind a clock row: the clock's own colour, held as a tint stepped off
- * the surface a tool box is painted on.
+ * The band behind a rail row: the row's own colour, held as a tint stepped off the
+ * surface a tool box is painted on.
  *
- * Both colours come from the theme, so the band follows a theme change and reads
- * on a light theme as well as a dark one. It is read when the row renders, because
- * the clock row outlives no theme more surely than it outlives a frame.
+ * Both colours come from the theme, so the band follows a theme change and reads on
+ * a light theme as well as a dark one. It is read when the row renders, because a
+ * rail row outlives no theme more surely than it outlives a frame.
  */
-function clockBand(theme: Theme, text: string): string {
-  return theme.style(text, { bg: bandTint(theme.colors.accent, theme.colors.toolPendingBg) });
+function railBand(theme: Theme, mark: ThemeColor, text: string): string {
+  return theme.style(text, { bg: bandTint(theme.colors[mark], theme.colors.toolPendingBg) });
 }
 
 /**
@@ -42,6 +43,7 @@ async function observeTui(ctx: ExtensionContext, report: (reason: string) => voi
  */
 export default function stereoView(pi: ExtensionAPI): void {
   let layout: TranscriptLayout | undefined;
+  let handback: Handback | undefined;
   let observing = false;
 
   const mount = async (ctx: ExtensionContext): Promise<void> => {
@@ -59,12 +61,21 @@ export default function stereoView(pi: ExtensionAPI): void {
     // A folded thought reads the same whether Pi folded it or this column did.
     ctx.ui.setHiddenThinkingLabel(THOUGHT);
     layout?.dispose();
+    // Whether the agent holds the screen is asked of the runtime, not remembered,
+    // so a session opened on finished work reads the same as one that just ended.
+    handback = new Handback(
+      () => ctx.isIdle(),
+      text => ctx.ui.theme.fg("success", text),
+      text => railBand(ctx.ui.theme, "success", text),
+      () => layout?.refresh(),
+    );
     layout = new TranscriptLayout(
       message => ctx.ui.notify(message, "warning"),
       text => ctx.ui.theme.fg("border", text),
       text => ctx.ui.theme.italic(ctx.ui.theme.fg("thinkingText", text)),
       text => ctx.ui.theme.fg("accent", text),
-      text => clockBand(ctx.ui.theme, text),
+      text => railBand(ctx.ui.theme, "accent", text),
+      handback,
     );
     await mount(ctx);
   });
@@ -73,8 +84,17 @@ export default function stereoView(pi: ExtensionAPI): void {
   // the first message of a turn re-reads the current layout root.
   pi.on("message_start", (_event, ctx) => mount(ctx));
 
+  // The run has fully settled, with no retry or queued work left: the user holds
+  // the screen. An aborted run is recorded as aborted, so no completion is claimed.
+  pi.on("agent_settled", event => handback?.settle(event.aborted));
+
+  // A run beginning takes the screen back, and the handback on it becomes history.
+  pi.on("before_agent_start", () => handback?.resume());
+  pi.on("agent_start", () => handback?.resume());
+
   pi.on("session_shutdown", async () => {
     layout?.dispose();
     layout = undefined;
+    handback = undefined;
   });
 }

@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { NO_TIME, Rail, format, stampLabel } from "../src/clock.ts";
 import { NativeDocument } from "../src/document.ts";
 import {
-  at, assistant, bashExecution, documentWith, idleRail, idleThoughts, marker, timed, toolExecution, userMessage,
+  at, assistant, bashExecution, documentWith, idleHandback, idleRail, idleThoughts, marker, timed, toolExecution, userMessage,
 } from "./fixtures/fake-pi.ts";
 
 const FIRST = at(20, 57, 35);
@@ -15,7 +15,7 @@ const BG_OFF = "\x1b[49m";
 const band = (text: string): string => `${BG}${text}${BG_OFF}`;
 
 function frame(messages: Component[], pane: "chat" | "activity", width = 40): string {
-  return new NativeDocument(documentWith(messages), pane, idleThoughts(), idleRail()).render(width).join("\n");
+  return new NativeDocument(documentWith(messages), pane, idleThoughts(), idleRail(), idleHandback()).render(width).join("\n");
 }
 
 /** The clock rows of a rendered column, top to bottom. */
@@ -140,13 +140,13 @@ describe("the Conversation column", () => {
   test("shows no clock above its opening block", () => {
     const source = documentWith([timed(assistant("ANSWER"), FIRST)]);
     (source.children[0] as Container).addChild(marker("OPENING BLOCK"));
-    const shown = clocks(new NativeDocument(source, "chat", idleThoughts(), idleRail()).render(40).join("\n"));
+    const shown = clocks(new NativeDocument(source, "chat", idleThoughts(), idleRail(), idleHandback()).render(40).join("\n"));
     expect(shown).toEqual(["20:57:35"]);
   });
 
   test("bands its moment across the whole column", () => {
     const column = new NativeDocument(
-      documentWith([timed(assistant("ANSWER"), FIRST)]), "chat", idleThoughts(), new Rail(text => text, band),
+      documentWith([timed(assistant("ANSWER"), FIRST)]), "chat", idleThoughts(), new Rail(text => text, band), idleHandback(),
     );
     const rows = column.render(30);
     const at = rows.findIndex(line => line.includes("20:57:35"));
@@ -182,7 +182,7 @@ describe("the Activity column", () => {
   test("keeps the same moments on every frame", () => {
     const column = new NativeDocument(
       documentWith([timed(assistant("ANSWER", "THINKING", true), FIRST), toolExecution("TOOL")]),
-      "activity", idleThoughts(), idleRail(),
+      "activity", idleThoughts(), idleRail(), idleHandback(),
     );
     expect(column.render(40).join("\n")).toBe(column.render(40).join("\n"));
   });

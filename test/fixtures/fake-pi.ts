@@ -1,5 +1,6 @@
 import { Container, MouseRegion, Spacer, Text, type Component } from "@earendil-works/pi-tui";
 import { Rail } from "../../src/clock.ts";
+import { Handback } from "../../src/handback.ts";
 import { type Part, Thoughts } from "../../src/thoughts.ts";
 
 /** Stand-ins named exactly as Pi's components, so the routing rules are exercised. */
@@ -31,6 +32,15 @@ export function block<T extends Container>(Kind: new () => T, prose: string): T 
 
 export const userMessage = (prose: string): UserMessageComponent => block(UserMessageComponent, prose);
 export const toolExecution = (prose: string): ToolExecutionComponent => block(ToolExecutionComponent, prose);
+
+/** Pi's own state notice, named as Pi names it: neither side's part. */
+class ThemedText extends Text {}
+
+/** A notice Pi puts in the message list, such as `Tool output: expanded`. */
+export const notice = (prose: string): ThemedText => new ThemedText(prose, 0, 0);
+
+/** The room Pi leaves between blocks of the message list. */
+export const spacer = (): Spacer => new Spacer(1);
 
 /** A shell block run beside the conversation, as Pi renders `! command`. */
 export const bashExecution = (prose: string): BashExecutionComponent => block(BashExecutionComponent, prose);
@@ -84,6 +94,13 @@ export const idleThoughts = (): Thoughts => new Thoughts(text => text, () => {})
 
 /** A column's clock rows, unpainted, so tests can read the label itself. */
 export const idleRail = (): Rail => new Rail(text => text);
+
+/**
+ * A handback that says the agent still holds the screen, and paints nothing.
+ *
+ * Tests that mark where the agent ended their part build one of their own.
+ */
+export const idleHandback = (): Handback => new Handback(() => false, text => text, undefined, () => {});
 
 /**
  * A local wall-clock instant.
