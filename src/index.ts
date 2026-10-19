@@ -1,7 +1,20 @@
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import { Text, type TUI } from "@earendil-works/pi-tui";
 import { TranscriptLayout } from "./layout.js";
+import { bandTint } from "./tint.js";
 import { THOUGHT } from "./thoughts.js";
+
+/**
+ * The band behind a clock row: the clock's own colour, held as a tint stepped off
+ * the surface a tool box is painted on.
+ *
+ * Both colours come from the theme, so the band follows a theme change and reads
+ * on a light theme as well as a dark one. It is read when the row renders, because
+ * the clock row outlives no theme more surely than it outlives a frame.
+ */
+function clockBand(theme: Theme, text: string): string {
+  return theme.style(text, { bg: bandTint(theme.colors.accent, theme.colors.toolPendingBg) });
+}
 
 /**
  * Takes Pi's TUI without displaying anything.
@@ -51,6 +64,7 @@ export default function stereoView(pi: ExtensionAPI): void {
       text => ctx.ui.theme.fg("border", text),
       text => ctx.ui.theme.italic(ctx.ui.theme.fg("thinkingText", text)),
       text => ctx.ui.theme.fg("accent", text),
+      text => clockBand(ctx.ui.theme, text),
     );
     await mount(ctx);
   });

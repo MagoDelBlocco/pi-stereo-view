@@ -1,5 +1,6 @@
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
+import { stripTerminalSequences } from "@earendil-works/pi-tui";
 import { assistantMessage, text, toolCall } from "pi-coding-agent-test";
 import { beforeAll, expect, test } from "vitest";
 import { format } from "../src/clock.ts";
@@ -11,6 +12,11 @@ import { dividerColumn } from "./fixtures/frames.ts";
 const WIDTH = 120;
 const CLOCK = /^(\d\d:){2}\d\d$/;
 const NO_TIME = "--:--:--";
+/** The same moment, located wherever it sits in a row holding both columns. */
+const DIGITS = /(\d\d:){2}\d\d/;
+/** A background opened, and any reset that closes it: `49` for the band's own, `0` for a row reset. */
+const BG_ON = /\x1b\[48(;[25](;[0-9;]+)?)?m/;
+const BG_OFF = /\x1b\[(49|0)m/;
 const artifact = path.resolve("tmp/clock-probe.json");
 
 let probe: ClockProbe = { frame: [], truth: {} };
@@ -88,5 +94,27 @@ test("each column prints a moment once", () => {
   for (const side of ["left", "right"] as const) {
     const shown = clocks(side);
     expect(shown.filter((row, index) => index > 0 && row === shown[index - 1]), `${side} repeats a moment`).toEqual([]);
+  }
+});
+
+test("every moment is painted on a band that ends at its own column", () => {
+  const bare = frame.map(line => stripTerminalSequences(line));
+  const found = bare
+    .map((line, index) => ({ line, raw: frame[index], index, side: CLOCK.test(line.slice(0, divider).trim()) ? "left" as const : undefined }))
+    .filter(row => row.side !== undefined);
+  expect(found.length, "the Conversation column should show a moment").toBeGreaterThan(0);
+  for (const { line, raw, index } of found) {
+    const at = line.search(DIGITS);
+    const digits = raw.search(DIGITS);
+    expect(digits, "the clock should be drawn").toBeGreaterThan(-1);
+    const opened = raw.search(BG_ON);
+    expect(opened, "a band should be painted on the row").toBeGreaterThanOrEqual(0);
+    expect(opened, "the band opens before the clock").toBeLessThan(digits);
+    expect(BG_OFF.test(raw.slice(digits)), "and closes, so it cannot run into the other column").toBe(true);
+    expect(line.slice(at + "00:00:00".length, divider), "the band runs to the column's edge over blank space").toMatch(/^ *$/);
+    const below = frame[index + 1] ?? "";
+    expect(bare[index + 1]?.slice(0, divider).trim(), "the moment keeps a blank row beneath it").toBe("");
+    const edge = below.indexOf("│");
+    expect(edge >= 0 && BG_ON.test(below.slice(0, edge)), "and that row carries no band of its own").toBe(false);
   }
 });

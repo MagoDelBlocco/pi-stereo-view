@@ -37,7 +37,10 @@ pi -e /path/to/stereo-view/src/index.ts
   copied it.
 - **Clocks mark each moment.** Each answer opens with the moment its message
   carries, to the second, and the work it asked for shares that moment. `--:--:--`
-  means the message holds no moment. Times are local.
+  means the message holds no moment. Times are local. The row a clock sits on is
+  banded across the full width of its column with a tint of the clock's own colour,
+  stepped off the theme's surface so it reads on a light theme and a dark one, and
+  copied out plain. A blank row, carrying no band, sits above and below it.
 - **Finished thinking folds.** A thought the model moved on from reads `Thought`;
   a click opens it and it stays open. A thought still arriving is never folded.
 

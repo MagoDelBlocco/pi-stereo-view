@@ -1,6 +1,6 @@
 import { VStack, type Component, type TUI } from "@earendil-works/pi-tui";
 import { MIN_CHAT, MIN_ROWS, HistoryColumns, createColumn, createDivider } from "./columns.js";
-import { Rail, type ClockStyle } from "./clock.js";
+import { Rail, type ClockBandStyle, type ClockStyle } from "./clock.js";
 import { Panes } from "./panes.js";
 import { Thoughts, type ThoughtStyle } from "./thoughts.js";
 import { NativeDocument } from "./document.js";
@@ -69,6 +69,7 @@ export class TranscriptLayout {
     private readonly style: (text: string) => string,
     thought: ThoughtStyle,
     private readonly clock: ClockStyle,
+    private readonly clockBand?: ClockBandStyle,
   ) {
     this.thoughts = new Thoughts(thought, () => this.tui?.requestRender());
   }
@@ -148,7 +149,7 @@ export class TranscriptLayout {
   private column(history: NativeHistory, pane: Pane) {
     const pressed = (): void => this.pressed(pane);
     const view = createColumn(
-      new NativeDocument(history.document, pane, this.thoughts, new Rail(this.clock)),
+      new NativeDocument(history.document, pane, this.thoughts, new Rail(this.clock, this.clockBand)),
       history.transcript,
       pressed,
     );
