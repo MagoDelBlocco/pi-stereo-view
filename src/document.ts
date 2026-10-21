@@ -197,48 +197,79 @@ export class NativeDocument extends Container {
     // with nothing of its own at a boundary gets no row there, so a mark never
     // floats above blank space.
     let worked = false;
+    // The room read since the block before it was placed. A Spacer is the gap
+    // between two of Pi's blocks, and a column shows only some of them, so the
+    // room is held until the block after it is known and placed only if that one
+    // is shown here. See `pushRoom`.
+    let room: Component[] = [];
     children.forEach((component, index) => {
       const named = nameOf(component);
+      if (named === "Spacer") {
+        room.push(component);
+        return;
+      }
       const handoff = USER_SIDE.has(named);
       if (handoff) {
-        this.pushHandback(result, worked);
+        // A mark keeps room above itself, so any room read before it is spent.
+        if (this.pushHandback(result, worked)) room = [];
         worked = false;
       }
-      const shown = result.length;
-      this.route(result, component, () => stampOf(children, index));
-      if (!handoff && !NO_PART.has(named) && result.length > shown) worked = true;
+      const shown = this.route(result, component, room, () => stampOf(children, index));
+      room = [];
+      if (shown && !handoff && !NO_PART.has(named)) worked = true;
     });
+    // Room after the last block is the gap before a block this column does not
+    // show, so it is left behind rather than trailed along.
     // Where the run settled, the end of the column is where the agent ended its part.
     if (this.handback.returned) this.pushHandback(result, worked);
     return result;
   }
 
-  /** The row marking where the agent ended its part, when this column has work to close. */
-  private pushHandback(result: Component[], worked: boolean): void {
-    if (!worked) return;
+  /** Whether the row marking where the agent ended its part was placed. */
+  private pushHandback(result: Component[], worked: boolean): boolean {
+    if (!worked) return false;
     // Held once built, so the same component stands before the reader each frame.
     result.push((this.mark ??= this.handback.row()));
+    return true;
   }
 
-  private route(result: Component[], component: Component, moment: () => Stamp | undefined): void {
-    if (nameOf(component) === "Spacer") {
-      if (result.length) result.push(component);
-      return;
-    }
+  /**
+   * Places one block in this column, and says whether it stands there.
+   *
+   * The room read before the block is placed with it, unless a mark row already
+   * closes the gap: a mark keeps room of its own on both sides.
+   */
+  private route(result: Component[], component: Component, room: readonly Component[], moment: () => Stamp | undefined): boolean {
     const native = asAssistant(component);
     if (native) {
       const view = this.viewOf(native, this.pane);
-      if (!view) return;
+      if (!view) return false;
       // A message always opens with a row: its own moment, or the admission that it has none.
-      this.pushClock(result, moment() ?? { kind: "unknown" });
+      const clock = this.clockRow(moment() ?? { kind: "unknown" });
+      if (clock) result.push(clock);
+      else this.pushRoom(result, room);
       result.push(view);
-      return;
+      return true;
     }
-    if (paneOf(component) !== this.pane) return;
+    if (paneOf(component) !== this.pane) return false;
     // Only work needs a row of its own; conversation is timed by its answers.
-    const work = moment();
-    if (this.pane === "activity" && work) this.pushClock(result, work);
+    const work = this.pane === "activity" ? this.clockRow(moment()) : undefined;
+    if (work) result.push(work);
+    else this.pushRoom(result, room);
     result.push(component);
+    return true;
+  }
+
+  /**
+   * The room above a block, once.
+   *
+   * Pi's list leaves a Spacer between blocks, so a run of room above a block here
+   * can stand for gaps on both sides of a block drawn in the other column. One row
+   * of it is kept: to keep all would hang blank space over work the reader sees
+   * beside this column, and to keep none would press unrelated blocks together.
+   */
+  private pushRoom(result: Component[], room: readonly Component[]): void {
+    if (result.length && room.length) result.push(room[0]);
   }
 
   /** The projection of one assistant message for this pane, or nothing to show. */
@@ -254,9 +285,8 @@ export class NativeDocument extends Container {
     return view;
   }
 
-  /** The clock row above a block, when it is not the moment already on screen. */
-  private pushClock(result: Component[], stamp: Stamp): void {
-    const line = this.rail.line(stamp);
-    if (line) result.push(line);
+  /** The clock row above a block, or nothing when it is the moment already on screen. */
+  private clockRow(stamp: Stamp | undefined): Component | undefined {
+    return stamp ? this.rail.line(stamp) : undefined;
   }
 }
