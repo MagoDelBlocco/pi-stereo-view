@@ -20,7 +20,7 @@ pi install npm:pi-stereo-view
 Or, from a checkout, load it into one run:
 
 ```
-pi -e /path/to/stereo-view/src/index.ts
+pi -e /path/to/stereo-view/index.ts
 ```
 
 ## What it does

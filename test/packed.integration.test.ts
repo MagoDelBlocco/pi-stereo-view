@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { afterAll, expect, test } from "vitest";
 import { columnOf } from "./fixtures/content.ts";
@@ -11,9 +11,9 @@ afterAll(() => rmSync(where, { recursive: true, force: true }));
 
 test("real Pi loads the packaged artifact and splits the history", async () => {
   execFileSync("npm", ["pack", "--pack-destination", where], { cwd: path.resolve(), stdio: "ignore" });
-  const tgz = execFileSync("ls", [where], { encoding: "utf8" }).split("\n").find(n => n.endsWith(".tgz"));
+  const tgz = readdirSync(where).find(n => n.endsWith(".tgz"));
   execFileSync("tar", ["xzf", path.join(where, tgz as string), "-C", where], { stdio: "ignore" });
-  const entry = path.join(where, "package", "src", "index.ts");
+  const entry = path.join(where, "package", "index.ts");
   const frame = await settledFrame({
     name: "packed-load",
     extensions: [entry],

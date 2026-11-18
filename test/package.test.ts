@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, expect, test } from "vitest";
@@ -12,12 +12,12 @@ function packed(): { dir: string; manifest: Record<string, unknown>; files: Set<
   const where = mkdtempSync(path.join("/tmp", "sv-pack-"));
   scratch.push(where);
   execFileSync("npm", ["pack", "--pack-destination", where], { cwd: root, stdio: "ignore" });
-  const tgz = execFileSync("ls", [where], { encoding: "utf8" }).split("\n").find(name => name.endsWith(".tgz"));
+  const tgz = readdirSync(where).find(name => name.endsWith(".tgz"));
   expect(tgz, "npm pack should produce a tarball").toBeTruthy();
   const target = path.join(where, "package");
   execFileSync("tar", ["xzf", path.join(where, tgz as string), "-C", where], { stdio: "ignore" });
-  const listed = execFileSync("tar", ["tzf", path.join(where, tgz as string)], { encoding: "utf8" })
-    .split("\n").filter(Boolean).map(line => line.replace(/^package\//, ""));
+  const listed = readdirSync(target, { recursive: true, encoding: "utf8" })
+    .filter(name => statSync(path.join(target, name)).isFile());
   return {
     dir: target,
     manifest: JSON.parse(readFileSync(path.join(target, "package.json"), "utf8")) as Record<string, unknown>,
@@ -35,7 +35,7 @@ test("ships the source, the licence and the readme, and nothing else", () => {
   expect(files.has("README.md")).toBe(true);
   expect(files.has("LICENSE"), "package.json promises MIT and the licence must be there").toBe(true);
   for (const name of files) {
-    expect(name, `shipped file outside the promise: ${name}`).toMatch(/^(src\/[^/]+\.ts|README\.md|LICENSE|package\.json)$/);
+    expect(name, `shipped file outside the promise: ${name}`).toMatch(/^(index\.ts|src\/[^/]+\.ts|README\.md|LICENSE|package\.json)$/);
   }
   const sources = [...files].filter(name => name.startsWith("src/"));
   expect(sources.length, "every module should ship").toBeGreaterThan(5);
@@ -55,11 +55,12 @@ test("leaves the development tree behind", () => {
 test("declares the entry Pi loads and every module it needs is aboard", () => {
   const { dir, manifest, files } = packed();
   const pi = manifest.pi as { extensions?: string[] } | undefined;
-  expect(pi?.extensions, "the manifest must name the extension for Pi to load").toEqual(["./src/index.ts"]);
+  expect(pi?.extensions, "the manifest must name the extension for Pi to load").toEqual(["./index.ts"]);
+  expect(files.has("index.ts")).toBe(true);
   expect(files.has("src/index.ts")).toBe(true);
 
   const seen = new Set<string>();
-  const queue = ["src/index.ts"];
+  const queue = ["index.ts"];
   while (queue.length) {
     const name = queue.pop() as string;
     if (seen.has(name)) continue;
@@ -85,7 +86,7 @@ test("is loadable from where a consumer would install it", async () => {
   // The extracted package carries no node_modules, so any dependency it could not
   // resolve from Pi's own install would fail here rather than on a user's machine.
   expect(existsSync(path.join(dir, "node_modules")), "the artifact must not carry dependencies").toBe(false);
-  const entry = path.join(dir, "src/index.ts");
+  const entry = path.join(dir, "index.ts");
   const module = await import(`file://${entry}`);
   expect(typeof module.default, "the entry should export the extension").toBe("function");
   expect(module.default.length, "an extension takes the API").toBe(1);
