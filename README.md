@@ -47,6 +47,10 @@ pi -e /path/to/stereo-view/index.ts
   it. A run you took back with Escape is not claimed as completed.
 - **Finished thinking folds.** A thought the model moved on from reads `Thought`;
   a click opens it and it stays open. A thought still arriving is never folded.
+- **Compact session footer.** The footer shows the working directory and numeric
+  context usage with a percentage on one line, separated by ` | `, with statuses from other
+  extensions below. It omits the context bar and
+  token-speed counter.
 
 ## Requirements and fallback
 
@@ -74,6 +78,9 @@ written on: about 3 ms per redraw against Pi's 0.3 ms cached frame, and about 9 
 against Pi's 2 ms when every cache is dropped — two columns reading the same
 transcript. The split renders the work column and the conversation column from one
 read of Pi's tree, and writes nothing.
+
+Timestamp inheritance for tool blocks is computed in one forward pass over the
+transcript, so long runs of work add linear projection work to each redraw.
 
 Both were found this way and cost roughly a third of the redraw: Pi's `HStack`
 renders every child at the full width to discover intrinsic widths before rendering

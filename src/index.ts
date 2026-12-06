@@ -4,6 +4,7 @@ import { Handback } from "./handback.js";
 import { TranscriptLayout } from "./layout.js";
 import { bandTint } from "./tint.js";
 import { THOUGHT } from "./thoughts.js";
+import { installFooter } from "./footer.js";
 
 /**
  * The band behind a rail row: the row's own colour, held as a tint stepped off the
@@ -58,6 +59,7 @@ export default function stereoView(pi: ExtensionAPI): void {
 
   pi.on("session_start", async (_event, ctx) => {
     if (ctx.mode !== "tui") return;
+    installFooter(ctx);
     // A folded thought reads the same whether Pi folded it or this column did.
     ctx.ui.setHiddenThinkingLabel(THOUGHT);
     layout?.dispose();

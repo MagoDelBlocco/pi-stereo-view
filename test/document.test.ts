@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { NativeDocument } from "../src/document.ts";
 import { Handback, TURN_COMPLETED } from "../src/handback.ts";
 import {
-  BashExecutionComponent, assistant, at, block, documentWith, idleHandback, idleRail, idleThoughts, marker, notice,
+  BashExecutionComponent, ToolExecutionComponent, assistant, at, block, documentWith, idleHandback, idleRail, idleThoughts, marker, notice,
   spacer, timed, toolExecution, userMessage,
 } from "./fixtures/fake-pi.ts";
 
@@ -45,6 +45,18 @@ const tool = toolExecution("TOOL MARKER");
 const mix = () => assistant("ANSWER MARKER", "THINKING MARKER");
 
 describe("pane routing", () => {
+	test("projects a long run of tool blocks with linear metadata reads", () => {
+		const work = Array.from({ length: 150 }, (_, index) => toolExecution(`WORK ${index}`));
+		const source = documentWith([timed(assistant("ANSWER"), at(9, 0, 0)), ...work]);
+		let namesRead = 0;
+		for (const component of work) {
+			Object.defineProperty(component, "constructor", { get: () => { namesRead++; return ToolExecutionComponent; } });
+		}
+		const frame = new NativeDocument(source, "activity", idleThoughts(), idleRail(), idleHandback()).render(40).join("\n");
+		expect(frame).toContain("WORK 149");
+		expect(namesRead).toBeLessThan(work.length * 10);
+	});
+
   test("conversation shows the user message and the assistant prose", () => {
     const chat = render([user, mix(), tool], "chat");
     expect(chat).toContain("USER MARKER");

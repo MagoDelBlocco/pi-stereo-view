@@ -72,15 +72,6 @@ function timeOf(component: Component): number | undefined {
   return typeof at === "number" && Number.isFinite(at) ? at : undefined;
 }
 
-/** The nearest timed message, walking outward in one direction. */
-function nearestTime(children: Component[], index: number, step: number): number | undefined {
-  for (let at = index + step; at >= 0 && at < children.length; at += step) {
-    const time = timeOf(children[at]);
-    if (time !== undefined) return time;
-  }
-  return undefined;
-}
-
 /**
  * When one block happened, or nothing when the screen cannot say.
  *
@@ -90,8 +81,7 @@ function nearestTime(children: Component[], index: number, step: number): number
  * would print a clock beside the one that message prints itself, and two rows for
  * one moment reads as a mistake even when the moment is the same.
  */
-function stampOf(children: Component[], index: number): Stamp | undefined {
-  const at = timeOf(children[index]) ?? nearestTime(children, index, -1);
+function stampOf(at: number | undefined): Stamp | undefined {
   return at === undefined ? undefined : { kind: "stated", at };
 }
 
@@ -197,24 +187,28 @@ export class NativeDocument extends Container {
     // with nothing of its own at a boundary gets no row there, so a mark never
     // floats above blank space.
     let worked = false;
+    // Carry the most recent assistant timestamp forward once. Looking backward
+    // for every tool block makes a long run of work quadratic on each redraw.
+    let latestTime: number | undefined;
     // The room read since the block before it was placed. A Spacer is the gap
     // between two of Pi's blocks, and a column shows only some of them, so the
     // room is held until the block after it is known and placed only if that one
     // is shown here. See `pushRoom`.
     let room: Component[] = [];
-    children.forEach((component, index) => {
+    children.forEach((component) => {
       const named = nameOf(component);
       if (named === "Spacer") {
         room.push(component);
         return;
       }
+      latestTime = timeOf(component) ?? latestTime;
       const handoff = USER_SIDE.has(named);
       if (handoff) {
         // A mark keeps room above itself, so any room read before it is spent.
         if (this.pushHandback(result, worked)) room = [];
         worked = false;
       }
-      const shown = this.route(result, component, room, () => stampOf(children, index));
+      const shown = this.route(result, component, room, latestTime);
       room = [];
       if (shown && !handoff && !NO_PART.has(named)) worked = true;
     });
@@ -239,13 +233,13 @@ export class NativeDocument extends Container {
    * The room read before the block is placed with it, unless a mark row already
    * closes the gap: a mark keeps room of its own on both sides.
    */
-  private route(result: Component[], component: Component, room: readonly Component[], moment: () => Stamp | undefined): boolean {
+  private route(result: Component[], component: Component, room: readonly Component[], moment: number | undefined): boolean {
     const native = asAssistant(component);
     if (native) {
       const view = this.viewOf(native, this.pane);
       if (!view) return false;
       // A message always opens with a row: its own moment, or the admission that it has none.
-      const clock = this.clockRow(moment() ?? { kind: "unknown" });
+      const clock = this.clockRow(stampOf(moment) ?? { kind: "unknown" });
       if (clock) result.push(clock);
       else this.pushRoom(result, room);
       result.push(view);
@@ -253,7 +247,7 @@ export class NativeDocument extends Container {
     }
     if (paneOf(component) !== this.pane) return false;
     // Only work needs a row of its own; conversation is timed by its answers.
-    const work = this.pane === "activity" ? this.clockRow(moment()) : undefined;
+    const work = this.pane === "activity" ? this.clockRow(stampOf(moment)) : undefined;
     if (work) result.push(work);
     else this.pushRoom(result, room);
     result.push(component);
