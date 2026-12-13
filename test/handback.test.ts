@@ -25,11 +25,11 @@ function marked(returned = true): { handback: Handback; running: (busy: boolean)
   };
 }
 
-function frame(messages: Parameters<typeof documentWith>[0], pane: "chat" | "activity", handback: Handback, width = WIDTH): string[] {
+function frame(messages: Parameters<typeof documentWith>[0], pane: "chat" | "activity", handback: Handback, width = WIDTH): readonly string[] {
   return new NativeDocument(documentWith(messages), pane, idleThoughts(), idleRail(), handback).render(width);
 }
 
-const rows = (rendered: string[], text: string): number[] =>
+const rows = (rendered: readonly string[], text: string): number[] =>
   rendered.map((row, index) => index).filter(index => stripTerminalSequences(rendered[index]).trim() === text);
 
 describe("whether the agent has handed the screen back", () => {

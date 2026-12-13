@@ -12,7 +12,7 @@ function render(messages: Component[], pane: "chat" | "activity", width = 40): s
 }
 
 /** The rows one column draws, with a handback the test may choose. */
-function rows(messages: Component[], pane: "chat" | "activity", width = 40, handback = idleHandback()): string[] {
+function rows(messages: Component[], pane: "chat" | "activity", width = 40, handback = idleHandback()): readonly string[] {
   return new NativeDocument(documentWith(messages), pane, idleThoughts(), idleRail(), handback).render(width);
 }
 
@@ -20,21 +20,21 @@ function rows(messages: Component[], pane: "chat" | "activity", width = 40, hand
 const blank = (line: string): boolean => line.trim() === "";
 
 /** The row carrying a marker; a marker off the column is a failure, not a miss. */
-function rowOf(lines: string[], needle: string): number {
+function rowOf(lines: readonly string[], needle: string): number {
   const at = lines.findIndex(line => line.includes(needle));
   expect(at, `${needle} should be on screen`).toBeGreaterThanOrEqual(0);
   return at;
 }
 
 /** How many rows of room stand directly above a row. */
-function roomAbove(lines: string[], index: number): number {
+function roomAbove(lines: readonly string[], index: number): number {
   let room = 0;
   while (index - room - 1 >= 0 && blank(lines[index - room - 1])) room++;
   return room;
 }
 
 /** Where two rows of room stand side by side. */
-const doubled = (lines: string[]): number[] =>
+const doubled = (lines: readonly string[]): number[] =>
   lines.map((line, index) => (index && blank(line) && blank(lines[index - 1]) ? index : -1)).filter(index => index >= 0);
 
 /** A handback claiming the run settled, so the end of a column is marked. */
